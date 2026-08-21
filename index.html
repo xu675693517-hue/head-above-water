@@ -81,6 +81,8 @@
     opacity:0; transform: translateY(16px);
     transition: opacity 1s ease, transform 1.1s cubic-bezier(.22,.9,.28,1);
   }
+  /* 激活屏内文字逐行显现（delay 由 JS 按行号设置） */
+  .screen.active .l{ opacity:1; transform:none; }
   .screen .l.hot{ color: var(--gold); }
   .screen .l.aqua{ color: var(--aqua); }
   .screen .l.sub{
@@ -703,6 +705,10 @@ function advance(){
   if(prev) prev.classList.remove('active');
   const cur=screens[step];
   const name=ORDER[step];
+  // 逐行浮现：每行按序号递增延迟
+  [...cur.querySelectorAll('.l')].forEach((ln,i)=>{
+    ln.style.transitionDelay = (0.12 + i*0.22).toFixed(2) + 's';
+  });
   applyScene(name, name==='mirror'||name==='water');
   cur.classList.add('active');
   setTimeout(()=>{busy=false; updateHint();}, 900);
