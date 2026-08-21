@@ -38,7 +38,7 @@
   #shade{
     position:fixed; inset:0; z-index:2; pointer-events:none;
     background:
-      linear-gradient(180deg, rgba(6,9,22,.66) 0%, rgba(6,9,22,.10) 28%, rgba(6,9,22,.08) 58%, rgba(5,7,18,.80) 100%);
+      linear-gradient(180deg, rgba(6,9,22,.58) 0%, rgba(6,9,22,.04) 30%, rgba(6,9,22,.06) 64%, rgba(5,7,18,.78) 100%);
   }
   #vignette{
     position:fixed; inset:0; z-index:2; pointer-events:none;
@@ -650,9 +650,10 @@ function frame(now){
   // 背景色过渡（curBg/tgtBg 均为 [r,g,b] 单色；半透明夜空滤镜叠在氛围图上）
   for(let i=0;i<3;i++) curBg[i]=lerp(curBg[i],tgtBg[i],k);
   const sky=ctx.createLinearGradient(0,0,0,H);
-  sky.addColorStop(0, lerpColor(curBg,[0,2,10],.15,.38));
-  sky.addColorStop(.72, lerpColor(curBg,[0,0,0],.25,.50));
-  sky.addColorStop(1, lerpColor(curBg,[4,10,22],.2,.72));
+  sky.addColorStop(0,    lerpColor(curBg,[0,2,10],.15,.45));
+  sky.addColorStop(.34,  lerpColor(curBg,[0,2,10],.15,.06));
+  sky.addColorStop(.66,  lerpColor(curBg,[0,0,0],.25,.10));
+  sky.addColorStop(1,    lerpColor(curBg,[4,10,22],.2,.80));
   ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
 
   // 星星视差漂移
