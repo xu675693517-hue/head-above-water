@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>你或许应该打开看看</title>
+<style>
+  :root{
+    --ink: #f2ead9;
+    --ink-dim: rgba(242,234,217,.45);
+    --gold: #d9b878;
+    --gold-soft: rgba(217,184,120,.85);
+    --aqua: #8fd6e8;
+    --serif: "LXGW WenKai","Kaiti SC","STKaiti","KaiTi","楷体","Noto Serif SC",serif;
+    --sans: "Cormorant Garamond","Times New Roman",Georgia,serif;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    font-family: var(--serif);
+    background:#0a0e24;
+    color:var(--ink);
+    overflow:hidden;
+    user-select:none; -webkit-user-select:none;
+    cursor:pointer;
+  }
+
+  #fx{ position:fixed; inset:0; z-index:0; }
+  #vignette{
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    background:
+      radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(4,6,18,.55) 100%);
+  }
+  /* 顶部极淡的暖光（月晕） */
+  #moonlight{
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    background: radial-gradient(560px 480px at 78% 16%, rgba(217,184,120,.09), transparent 70%);
+    transition: opacity 2s ease;
+  }
+
+  #stage{
+    position:fixed; inset:0; z-index:2;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding: 40px 26px 96px;
+  }
+
+  /* ---------- 屏 ---------- */
+  .screen{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    padding: 40px 26px 110px;
+    opacity:0; transform: translateY(30px);
+    filter: blur(8px);
+    transition: opacity 1.1s ease, transform 1.1s cubic-bezier(.22,.9,.28,1), filter 1.1s ease;
+    pointer-events:none;
+    max-width: 780px; margin: 0 auto;
+  }
+  .screen.active{
+    opacity:1; transform:none; filter:none;
+    pointer-events:auto;
+  }
+  .screen .kicker{
+    font-size: 13px; letter-spacing: .6em;
+    color: var(--gold-soft);
+    margin-bottom: clamp(26px, 5vh, 44px);
+    padding-left:.6em;
+    opacity:0; transform: translateY(12px);
+    transition: opacity 1s ease .25s, transform 1s cubic-bezier(.22,.9,.28,1) .25s;
+  }
+  .screen.active .kicker{ opacity:1; transform:none; }
+  .kicker .num{ font-family: var(--sans); letter-spacing:.25em; margin-right:.8em; color:var(--ink-dim); font-size:12px; }
+
+  .screen .body{ width:min(640px, 92vw); }
+  .screen .l{
+    display:block;
+    font-size: clamp(18px, 4.6vw, 23px);
+    line-height: 2.1;
+    letter-spacing: .07em;
+    color: var(--ink);
+    opacity:0; transform: translateY(16px);
+    transition: opacity 1s ease, transform 1.1s cubic-bezier(.22,.9,.28,1);
+  }
+  .screen .l.hot{ color: var(--gold); }
+  .screen .l.aqua{ color: var(--aqua); }
+  .screen .l.sub{
+    font-size: clamp(14px, 3.6vw, 16px);
+    color: var(--ink-dim);
+    letter-spacing: .14em;
+  }
+  .screen .l.em{ font-size: clamp(21px, 5.4vw, 27px); color: var(--gold); line-height: 1.9; }
+  .screen .gap{ display:block; height: clamp(14px, 2.6vh, 26px); }
+
+  /* ---------- 开场屏 ---------- */
+  #s-intro .title{
+    font-size: clamp(30px, 8.4vw, 52px);
+    font-weight: 400;
+    letter-spacing: .28em; padding-left:.28em;
+    background: linear-gradient(115deg, #f2ead9 15%, var(--gold) 55%, #f2ead9 90%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    margin-bottom: 18px;
+  }
+  #s-intro .subtitle{
+    font-size: clamp(13px, 3.4vw, 15px);
+    letter-spacing: .5em; padding-left:.5em;
+    color: var(--ink-dim);
+  }
+  #s-intro .begin-hint{
+    position:absolute; bottom: 120px; left:0; right:0;
+    font-size: 13px; letter-spacing: .4em; padding-left:.4em;
+    color: var(--ink-dim);
+    animation: breathe 2.8s ease-in-out infinite;
+  }
+  @keyframes breathe{ 0%,100%{opacity:.35} 50%{opacity:1} }
+
+  /* ---------- 结尾屏 ---------- */
+  #s-end .big{
+    font-family: var(--sans);
+    font-size: clamp(30px, 8vw, 48px);
+    letter-spacing: .14em;
+    color: var(--gold);
+    text-shadow: 0 0 40px rgba(217,184,120,.35);
+  }
+  #s-end .cn{
+    margin-top: 22px;
+    font-size: clamp(17px, 4.4vw, 21px);
+    letter-spacing: .5em; padding-left:.5em;
+    color: var(--ink);
+  }
+  #s-end .fin{
+    margin-top: 44px;
+    font-size: 13px; letter-spacing: .6em; padding-left:.6em;
+    color: var(--ink-dim);
+  }
+
+  /* ---------- 提示 / 进度 ---------- */
+  #hint{
+    position:fixed; left:0; right:0; bottom: 34px; z-index:4;
+    text-align:center;
+    font-size: 12px; letter-spacing: .4em; padding-left:.4em;
+    color: var(--ink-dim);
+    pointer-events:none;
+    transition: opacity .6s ease;
+  }
+  #dots{
+    position:fixed; left:0; right:0; bottom: 62px; z-index:4;
+    display:flex; justify-content:center; gap:9px;
+    pointer-events:none;
+  }
+  #dots .dot{
+    width:5px; height:5px; border-radius:50%;
+    background: rgba(242,234,217,.22);
+    transition: all .5s ease;
+  }
+  #dots .dot.on{
+    background: var(--gold);
+    transform: scale(1.6);
+    box-shadow: 0 0 12px rgba(217,184,120,.9);
+  }
+  #dots .dot.done{ background: rgba(242,234,217,.55); }
+
+  @media (max-width:480px){
+    #stage{ padding: 30px 18px 110px; }
+    .screen{ padding: 30px 18px 120px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.01s !important; transition-duration:.2s !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fx"></canvas>
+<div id="moonlight"></div>
+<div id="vignette"></div>
+
+<div id="stage">
+
+  <!-- 开场（默认激活，打开即见） -->
+  <section class="screen active" id="s-intro" data-fx="intro">
+    <div class="title">你或许应该<br>打开看看</div>
+    <div class="subtitle">一封来自后生的信</div>
+    <div class="begin-hint">轻 触 开 启</div>
+  </section>
+
+  <!-- 壹 · 镜 -->
+  <section class="screen" data-fx="mirror">
+    <div class="kicker"><span class="num">I</span>壹 · 镜</div>
+    <div class="body">
+      <span class="l">如果说我是一个不善于表达自己的人</span>
+      <span class="l">那么你就是在可悲的镜子里面</span>
+      <span class="l hot">看着不清晰的我</span>
+      <span class="gap"></span>
+      <span class="l sub">因为表现只能反映内在，而无法代表内在</span>
+      <span class="l sub">你挑一个吧 ——</span>
+      <span class="gap"></span>
+      <span class="l">眼里看到的永远是不完整的</span>
+      <span class="l hot">用心感受，或许能捉摸到一两分灵魂</span>
+    </div>
+  </section>
+
+  <!-- 贰 · 醒 -->
+  <section class="screen" data-fx="awake">
+    <div class="kicker"><span class="num">II</span>贰 · 醒</div>
+    <div class="body">
+      <span class="l">看清楚是第一步</span>
+      <span class="l">会反应，才是优胜的</span>
+      <span class="gap"></span>
+      <span class="l">有需求，能判断，懂取舍，明得失</span>
+      <span class="l hot">有清晰的目标</span>
+      <span class="l">便不会再内耗与倾颓</span>
+    </div>
+  </section>
+
+  <!-- 叁 · 行 -->
+  <section class="screen" data-fx="world">
+    <div class="kicker"><span class="num">III</span>叁 · 行</div>
+    <div class="body">
+      <span class="l hot">世界就是一个巨大的草台班子</span>
+      <span class="gap"></span>
+      <span class="l">多尝试</span>
+      <span class="l">把“觉得自己不行”</span>
+      <span class="l">“与我无关”的想法小心收好</span>
+      <span class="gap"></span>
+      <span class="l">适当运动，稳步前行</span>
+    </div>
+  </section>
+
+  <!-- 肆 · 缘 -->
+  <section class="screen" data-fx="ride">
+    <div class="kicker"><span class="num">IV</span>肆 · 缘</div>
+    <div class="body">
+      <span class="l">被人重视</span>
+      <span class="l">说明你至少某个方面出彩</span>
+      <span class="l">但是也得珍惜重视你的人</span>
+      <span class="gap"></span>
+      <span class="l">人生就像坐车</span>
+      <span class="l">有的人陪你坐半程</span>
+      <span class="l">有的人陪你坐全程</span>
+      <span class="l hot">相遇，又何尝不是一种缘分</span>
+    </div>
+  </section>
+
+  <!-- 伍 · 联 -->
+  <section class="screen" data-fx="api">
+    <div class="kicker"><span class="num">V</span>伍 · 联</div>
+    <div class="body">
+      <span class="l">我拿出我的 api</span>
+      <span class="l aqua">你可以读取我的数据</span>
+      <span class="l">你拿出 api，我也可以读取你的数据</span>
+      <span class="gap"></span>
+      <span class="l">我接触你的受体，你也如此</span>
+      <span class="l hot">才能进行有效的信息交流</span>
+    </div>
+  </section>
+
+  <!-- 陆 · 时 -->
+  <section class="screen" data-fx="time">
+    <div class="kicker"><span class="num">VI</span>陆 · 时</div>
+    <div class="body">
+      <span class="l">金钱是筹码</span>
+      <span class="l aqua">那时间何尝不是？</span>
+      <span class="l">看重你，愿意花时间</span>
+      <span class="l">不就相当于增添筹码</span>
+      <span class="gap"></span>
+      <span class="l hot">别把别人看得太重</span>
+      <span class="l hot">也别把自己看得太轻</span>
+      <span class="l">强大的内心，幽默的处事</span>
+    </div>
+  </section>
+
+  <!-- 柒 · 水 -->
+  <section class="screen" data-fx="water">
+    <div class="kicker"><span class="num">VII</span>柒 · 水</div>
+    <div class="body">
+      <span class="l sub">没有力气了，我推荐你听听</span>
+      <span class="l em">《 Head above water 》</span>
+      <span class="l sub">那个歌手与病痛、生命抗争之歌，必充满力量</span>
+      <span class="l sub">也是我们高一英语老师推荐给我们的歌</span>
+      <span class="gap"></span>
+      <span class="l aqua">Always head above water.</span>
+      <span class="l">直译是，不被溺死</span>
+      <span class="l hot">也可以说，保持清醒</span>
+      <span class="l sub">清醒的状态，难得</span>
+    </div>
+  </section>
+
+  <!-- 捌 · 别 -->
+  <section class="screen" data-fx="farewell">
+    <div class="kicker"><span class="num">VIII</span>捌 · 别</div>
+    <div class="body">
+      <span class="l">当你看到这一篇内容的时候</span>
+      <span class="l hot">或许我将要离开</span>
+      <span class="gap"></span>
+      <span class="l sub">文字或许煽情，也或许平淡无味</span>
+      <span class="l sub">因为，这就是我的表达方式</span>
+      <span class="gap"></span>
+      <span class="l">本可一句拜拜解决</span>
+      <span class="l">但却以这种方式，是不是不解？</span>
+      <span class="l aqua">哦不，看完，就不应该不解了</span>
+    </div>
+  </section>
+
+  <!-- 玖 · 拜 -->
+  <section class="screen" data-fx="bow">
+    <div class="kicker"><span class="num">IX</span>玖 · 拜</div>
+    <div class="body">
+      <span class="l">我一后生，敢在前辈面前阔论</span>
+      <span class="l">或有冒犯，请多海涵</span>
+      <span class="gap"></span>
+      <span class="l">前辈日后若有何不解</span>
+      <span class="l">尽可与后生探讨</span>
+      <span class="l hot">我必倾力相助</span>
+      <span class="gap"></span>
+      <span class="l em">—— 后生 拜别</span>
+    </div>
+  </section>
+
+  <!-- 终 -->
+  <section class="screen" data-fx="end" id="s-end">
+    <div class="big">Always head above water</div>
+    <div class="cn">保持清醒</div>
+    <div class="fin">—— 完 ——</div>
+  </section>
+
+</div>
+
+<div id="dots"></div>
+<div id="hint">轻触继续</div>
+
+<script>
+/* ============================================================
+ *  场景 → 特效 / 背景 映射
+ * ============================================================ */
+const SCENES = {
+  intro:    { bg:['#0a0e24','#111735','#0d1b2a'], fx:['firefly'],  ripple:true,  moon:true },
+  mirror:   { bg:['#0a0e24','#131638','#0e1c30'], fx:['firefly'],  ripple:true,  moon:true },
+  awake:    { bg:['#0a0f28','#121a44','#0d1b30'], fx:['shooting'], ripple:false, moon:true },
+  world:    { bg:['#0c0e28','#1a1540','#122035'], fx:['firefly'],  ripple:false, moon:true },
+  ride:     { bg:['#0a0e26','#151a42','#102033'], fx:['train'],    ripple:false, moon:true },
+  api:      { bg:['#090d22','#121b3e','#0b1c33'], fx:['network'],  ripple:false, moon:false },
+  time:     { bg:['#100f26','#251a3e','#1a2434'], fx:['dust'],     ripple:false, moon:true },
+  water:    { bg:['#071430','#0e2a48','#123c52'], fx:['rise'],     ripple:true,  moon:true },
+  farewell: { bg:['#0a0e26','#131640','#0e1c30'], fx:['firefly'],  ripple:false, moon:true },
+  bow:      { bg:['#0c0e26','#1c1640','#152038'], fx:['gather'],   ripple:false, moon:true },
+  end:      { bg:['#0a0e26','#161b44','#102038'], fx:['gather'],   ripple:false, moon:true }
+};
+const ORDER = ['intro','mirror','awake','world','ride','api','time','water','farewell','bow','end'];
+const N = ORDER.length;
+
+/* ============================================================
+ *  Canvas 引擎
+ * ============================================================ */
+const canvas = document.getElementById('fx');
+const ctx = canvas.getContext('2d');
+let W=0, H=0, DPR=1;
+function resize(){
+  DPR = Math.min(devicePixelRatio||1, 2);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  initStars();
+}
+window.addEventListener('resize', resize);
+
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const WATER_Y = () => H*0.80;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- 颜色插值 ---- */
+function hex2rgb(h){
+  h=h.replace('#','');
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+}
+function lerp(a,b,t){ return a+(b-a)*t; }
+function lerpColor(c1,c2,t){
+  return `rgb(${Math.round(lerp(c1[0],c2[0],t))},${Math.round(lerp(c1[1],c2[1],t))},${Math.round(lerp(c1[2],c2[2],t))})`;
+}
+let curBg = [10,14,36], tgtBg = [10,14,36];
+
+/* ---- 三层视差星空 ---- */
+let stars = { far:[], mid:[], near:[] };
+let starShift = 0, starShiftTgt = 0;
+function initStars(){
+  stars = { far:[], mid:[], near:[] };
+  const mk=(n,spread)=>{ const a=[]; for(let i=0;i<n;i++) a.push({x:Math.random()*W,y:Math.random()*H*0.9,r:rand(spread.r[0],spread.r[1]),tw:rand(0,6.28),sp:rand(.5,1.6)}); return a; };
+  stars.far  = mk(70, {r:[.4,.9]});
+  stars.mid  = mk(42, {r:[.7,1.5]});
+  stars.near = mk(18, {r:[1.1,2.2]});
+}
+function drawStars(t){
+  const layers = [
+    {arr:stars.far,  base:1,  alpha:.30, sp:.25},
+    {arr:stars.mid,  base:1.6,alpha:.50, sp:.5},
+    {arr:stars.near, base:2.4,alpha:.85, sp:.8}
+  ];
+  for(const L of layers){
+    for(const s of L.arr){
+      const x = (s.x + starShift*L.sp) % W;
+      const a = L.alpha * (.45 + .55*(.5+.5*Math.sin(t*.001*s.sp + s.tw)));
+      // 倒影
+      const wl = WATER_Y();
+      if(s.y > wl-6 && s.y < H){
+        ctx.beginPath(); ctx.arc(x, s.y, s.r*1.6, 0, 6.29);
+        ctx.fillStyle = `rgba(200,214,255,${a*.14})`; ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(x, s.y, s.r, 0, 6.29);
+      ctx.fillStyle = `rgba(230,238,255,${a})`; ctx.fill();
+    }
+  }
+}
+
+/* ---- 月亮 + 光晕 + 倒影 ---- */
+function drawMoon(t){
+  const mx = W*0.78, my = H*0.16, mr = Math.min(W,H)*0.045;
+  // 光晕
+  const halo = ctx.createRadialGradient(mx,my,mr*0.4, mx,my,mr*5.5);
+  halo.addColorStop(0,'rgba(230,210,160,.20)');
+  halo.addColorStop(.4,'rgba(230,210,160,.06)');
+  halo.addColorStop(1,'rgba(230,210,160,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(mx,my,mr*5.5,0,6.29); ctx.fill();
+  // 月面
+  ctx.fillStyle = '#efe6cd';
+  ctx.beginPath(); ctx.arc(mx,my,mr,0,6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(180,160,120,.25)';
+  ctx.beginPath(); ctx.arc(mx-mr*.3,my-mr*.2,mr*.22,0,6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(mx+mr*.25,my+mr*.35,mr*.15,0,6.29); ctx.fill();
+  // 水面倒影（碎金）
+  const wl = WATER_Y();
+  const rw = mr*2.6;
+  for(let i=0;i<22;i++){
+    const off = (i/22)*rw*1.4;
+    const x = mx - rw/2 + (i/22)*rw + Math.sin(t*.0015+i)*6;
+    const y = wl + 8 + off*.5 + Math.sin(t*.002+i*2.1)*3;
+    const a = .28*(1-i/22);
+    ctx.fillStyle = `rgba(230,210,160,${a})`;
+    ctx.beginPath(); ctx.ellipse(x, y, 5+off*.06, 1.4+off*.02, 0, 0, 6.29); ctx.fill();
+  }
+}
+
+/* ---- 水面（多层 sin 波 + 高光） ---- */
+function drawWater(t){
+  const wl = WATER_Y();
+  // 水面以下底色
+  const g = ctx.createLinearGradient(0,wl,0,H);
+  g.addColorStop(0,'rgba(10,20,38,.85)');
+  g.addColorStop(1,'rgba(6,12,26,.95)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,wl,W,H-wl);
+
+  const layers = [
+    {amp:7, freq:.006, sp:.0009, color:'rgba(120,170,205,.16)'},
+    {amp:4, freq:.012, sp:.0014, color:'rgba(150,195,225,.14)'},
+    {amp:2, freq:.024, sp:.0021, color:'rgba(190,220,240,.10)'}
+  ];
+  for(const L of layers){
+    ctx.beginPath();
+    ctx.moveTo(0,H);
+    for(let x=0;x<=W;x+=8){
+      const y = wl + Math.sin(x*L.freq + t*L.sp)*L.amp + Math.sin(x*L.freq*2.7 - t*L.sp*1.7)*L.amp*.4;
+      ctx.lineTo(x,y);
+    }
+    ctx.lineTo(W,H); ctx.closePath();
+    ctx.fillStyle = L.color; ctx.fill();
+  }
+  // 月光高光带
+  const mx = W*0.78;
+  const hl = ctx.createLinearGradient(mx-90,0,mx+90,0);
+  hl.addColorStop(0,'rgba(230,210,160,0)');
+  hl.addColorStop(.5,'rgba(230,210,160,.10)');
+  hl.addColorStop(1,'rgba(230,210,160,0)');
+  ctx.fillStyle = hl;
+  ctx.fillRect(0,wl,W,4);
+}
+
+/* ---- 粒子系统 ---- */
+let particles = [];
+let fxActive = [];
+
+function spawnFirefly(){
+  return { type:'fly', x:rand(0,W), y:rand(H*.45,H*1.05), vx:rand(-10,10), vy:rand(-26,-12),
+           r:rand(1,2.2), trail:[], hue:rand(40,46), life:1 };
+}
+function spawnShooting(){
+  return { type:'shoot', x:rand(W*.15,W*.9), y:rand(0,H*.3),
+           vx:-rand(90,190), vy:rand(28,60), len:rand(60,130), life:1 };
+}
+function spawnTrain(){
+  return { type:'train', x:rand(-W*.3,W*1.3), y:rand(H*.32,H*.62),
+           vx:rand(-70,-40)*(Math.random()>.5?1:-1)*1, life:1 };
+}
+function spawnDust(){
+  return { type:'dust', x:rand(0,W), y:rand(-20,H*.6), vy:rand(6,16), vx:rand(-6,6), r:rand(.8,2), hue:pick([42,44,38]), life:1 };
+}
+function spawnRise(){
+  return { type:'rise', x:rand(W*.15,W*.85), y:WATER_Y()+rand(4,40), vy:rand(-22,-10), r:rand(1,2.6), life:1 };
+}
+function spawnNetwork(){
+  return { type:'node', x:Math.random()*W, y:Math.random()*H*.9, vx:rand(-6,6), vy:rand(-5,5), r:rand(1,2), hue:pick([190,42,205]), life:1 };
+}
+function spawnGather(){
+  return { type:'gather', x:rand(0,W), y:rand(0,H*.9), vx:rand(-14,14), vy:rand(-10,10), r:rand(1,2.4), hue:pick([42,205,190]), life:1 };
+}
+function spawnRipple(x,y){
+  particles.push({ type:'ripple', x, y, r:8, max:rand(70,120), life:1 });
+}
+
+const FX = {
+  firefly:  { fn:spawnFirefly,  rate:.10, max:26 },
+  shooting: { fn:spawnShooting, rate:.02, max:3  },
+  train:    { fn:spawnTrain,    rate:.025,max:4  },
+  dust:     { fn:spawnDust,     rate:.12, max:34 },
+  rise:     { fn:spawnRise,     rate:.10, max:24 },
+  network:  { fn:spawnNetwork,  rate:.30, max:30 },
+  gather:   { fn:spawnGather,   rate:.28, max:30 }
+};
+
+function setFx(names, bigRipple){
+  fxActive = names||[];
+  particles = particles.filter(p=>p.type==='ripple');
+  if(bigRipple) spawnRipple(W/2, H*.62);
+}
+
+/* ---- 粒子绘制 ---- */
+function drawParticle(p, t){
+  switch(p.type){
+    case 'fly':{
+      p.trail.push({x:p.x,y:p.y});
+      if(p.trail.length>10) p.trail.shift();
+      for(let i=0;i<p.trail.length;i++){
+        const tp=p.trail[i], f=i/p.trail.length;
+        ctx.beginPath(); ctx.arc(tp.x,tp.y,p.r*f,0,6.29);
+        ctx.fillStyle=`hsla(${p.hue},70%,70%,${f*.4})`; ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r*1.8,0,6.29);
+      ctx.fillStyle=`hsla(${p.hue},80%,78%,${p.life})`; ctx.fill();
+      break;
+    }
+    case 'shoot':{
+      const g=ctx.createLinearGradient(p.x,p.y,p.x+p.vx*.01,p.y+p.vy*.01);
+      g.addColorStop(0,'rgba(255,240,210,.9)');
+      g.addColorStop(1,'rgba(255,240,210,0)');
+      ctx.strokeStyle=g; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x-p.vx*.012,p.y-p.vy*.012); ctx.stroke();
+      break;
+    }
+    case 'train':{
+      const g=ctx.createLinearGradient(p.x,p.y,p.x-p.vx*1.2,p.y);
+      g.addColorStop(0,`hsla(${pick([42,190])},80%,70%,${p.life*.8})`);
+      g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle=g; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x-p.vx*1.2,p.y); ctx.stroke();
+      break;
+    }
+    case 'dust':{
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29);
+      ctx.fillStyle=`hsla(${p.hue},60%,68%,${p.life*.8})`; ctx.fill();
+      break;
+    }
+    case 'rise':{
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r*2.2,0,6.29);
+      ctx.fillStyle=`rgba(150,215,235,${p.life*.12})`; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29);
+      ctx.fillStyle=`rgba(180,228,245,${p.life*.9})`; ctx.fill();
+      break;
+    }
+    case 'node':{
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29);
+      ctx.fillStyle=`hsla(${p.hue},75%,72%,${.5+.5*Math.sin(t*.002+p.x)})`; ctx.fill();
+      break;
+    }
+    case 'gather':{
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29);
+      ctx.fillStyle=`hsla(${p.hue},70%,75%,${p.life})`; ctx.fill();
+      break;
+    }
+    case 'ripple':{
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r*(1-p.life),0,6.29);
+      ctx.strokeStyle=`rgba(180,215,235,${p.life*.5})`;
+      ctx.lineWidth=1.2; ctx.stroke();
+      break;
+    }
+  }
+}
+
+/* ---- 网络连线（api 场景） ---- */
+function drawNetwork(t){
+  const nodes = particles.filter(p=>p.type==='node');
+  for(let i=0;i<nodes.length;i++){
+    for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i], b=nodes[j];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<150){
+        const a2=(1-d/150)*.22;
+        ctx.strokeStyle=`rgba(140,200,225,${a2})`;
+        ctx.lineWidth=.6;
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      }
+    }
+  }
+}
+
+/* ---- 主循环 ---- */
+let last=performance.now();
+function frame(now){
+  const t=now, dt=Math.min(50,now-last); last=now;
+  const k = REDUCED ? .08 : .028;
+
+  // 背景色过渡（curBg/tgtBg 均为 [r,g,b] 单色，sky 渐变由其向暗部推导）
+  for(let i=0;i<3;i++) curBg[i]=lerp(curBg[i],tgtBg[i],k);
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0, lerpColor(curBg,[0,2,10],.15));
+  sky.addColorStop(.72, lerpColor(curBg,[0,0,0],.25));
+  sky.addColorStop(1, lerpColor(curBg,[4,10,22],.2));
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+
+  // 星星视差漂移
+  starShift=lerp(starShift,starShiftTgt,.04);
+
+  drawStars(t);
+  if(scene.moon) drawMoon(t);
+  drawWater(t);
+
+  // 场景粒子生成
+  if(fxActive.length){
+    for(const name of fxActive){
+      const cfg=FX[name];
+      if(!cfg) continue;
+      const count=particles.filter(p=>p.type===cfg.fn().type).length;
+      if(count<cfg.max && Math.random()<cfg.rate*(REDUCED?.3:1)) particles.push(cfg.fn());
+    }
+  }
+  if(fxActive.includes('network')) drawNetwork(t);
+
+  // 更新+绘制
+  particles=particles.filter(p=>{
+    switch(p.type){
+      case 'fly':   p.x+=p.vx*dt/1000; p.y+=p.vy*dt/1000; p.life-=dt/9000;  return p.y>-40&&p.life>0;
+      case 'shoot': p.x+=p.vx*dt/1000; p.y+=p.vy*dt/1000; p.life-=dt/2200;  return p.x>-80&&p.life>0;
+      case 'train': p.x+=p.vx*dt/1000; p.life-=dt/2400;                     return Math.abs(p.x)<W+160&&p.life>0;
+      case 'dust':  p.x+=p.vx*dt/1000; p.y+=p.vy*dt/1000; p.life-=dt/10000; return p.y<H+20&&p.life>0;
+      case 'rise':  p.y+=p.vy*dt/1000; p.x+=Math.sin(t*.001+p.y*.01)*.3; p.life-=dt/6500; return p.y>H*.28&&p.life>0;
+      case 'node':  p.x+=p.vx*dt/1000; p.y+=p.vy*dt/1000;
+                    if(p.x<0||p.x>W)p.vx*=-1; if(p.y<0||p.y>H*.9)p.vy*=-1;
+                    return true;
+      case 'gather':{
+        p.x+=(W*.5-p.x)*.008; p.y+=(H*.36-p.y)*.008; p.life-=dt/7000;
+        return p.life>0;
+      }
+      case 'ripple': p.life-=dt/1800; return p.life>0;
+      default: return false;
+    }
+  });
+  for(const p of particles) drawParticle(p,t);
+
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+ *  状态机
+ * ============================================================ */
+let step=0, busy=false;   // 开场屏即第 0 屏，默认激活
+let scene = SCENES.intro;
+const screens=[...document.querySelectorAll('.screen')];
+const dotsEl=document.getElementById('dots');
+const hintEl=document.getElementById('hint');
+const moonlight=document.getElementById('moonlight');
+
+ORDER.forEach(()=>{
+  const d=document.createElement('span'); d.className='dot'; dotsEl.appendChild(d);
+});
+const dots=[...dotsEl.children];
+
+function applyScene(name, bigRipple){
+  scene=SCENES[name];
+  tgtBg=hex2rgb(scene.bg[1]);
+  starShiftTgt=rand(-46,46);
+  setFx(scene.fx, bigRipple);
+  moonlight.style.opacity = scene.moon ? 1 : .25;
+}
+
+function updateDots(){
+  dots.forEach((d,i)=>{
+    d.className='dot'+(i<step?' done':i===step?' on':'');
+  });
+}
+function updateHint(){
+  if(step===0) hintEl.textContent='轻触开启';
+  else if(step<N-1) hintEl.textContent=`轻触继续 · 还有 ${N-1-step} 章`;
+  else hintEl.textContent='';
+  if(step>=N-1) hintEl.classList.add('dim'); else hintEl.classList.remove('dim');
+}
+
+function advance(){
+  if(busy) return;
+  if(step>=N-1) return;
+  busy=true;
+  step++;
+  updateDots();
+  const prev=screens[step-1];
+  if(prev) prev.classList.remove('active');
+  const cur=screens[step];
+  const name=ORDER[step];
+  applyScene(name, name==='mirror'||name==='water');
+  cur.classList.add('active');
+  setTimeout(()=>{busy=false; updateHint();}, 900);
+}
+
+/* 输入 */
+document.addEventListener('click', ()=>{ advance(); });
+document.addEventListener('keydown', e=>{
+  if(e.key===' '||e.key==='Enter'){ e.preventDefault(); advance(); }
+});
+/* 开场自动涟漪 */
+setInterval(()=>{
+  if(step===0) spawnRipple(rand(W*.2,W*.8), H*.62);
+  else if(step===7) spawnRipple(rand(W*.2,W*.8), WATER_Y()+6);
+}, 2600);
+
+resize();
+requestAnimationFrame(frame);
+applyScene('intro', false);
+updateDots();
+updateHint();
+</script>
+</body>
+</html>
